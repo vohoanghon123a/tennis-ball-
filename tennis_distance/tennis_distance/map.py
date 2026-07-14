@@ -27,17 +27,17 @@ class MapNode(Node):
         # ==========================================================
         # Trục ngang X: -9m đến +9m
         # Trục dọc Z: 0m đến 18m
-        self.x_min_mm = -9000.0
-        self.x_max_mm = 9000.0
+        self.x_min_mm = -900.0
+        self.x_max_mm = 900.0
 
         self.z_min_mm = 0.0
-        self.z_max_mm = 18000.0
+        self.z_max_mm = 1800.0
 
         # ==========================================================
         # WINDOW HIỂN THỊ
         # ==========================================================
-        self.window_width_px = 720
-        self.window_height_px = 720
+        self.window_width_px = 640
+        self.window_height_px = 640
 
         self.last_balls = []
 
@@ -76,7 +76,7 @@ class MapNode(Node):
         img[:] = 255
 
         # Lưới mỗi 1m
-        grid_step_mm = 1000.0
+        grid_step_mm = 100.0
 
         # Vẽ lưới dọc
         x = self.x_min_mm
