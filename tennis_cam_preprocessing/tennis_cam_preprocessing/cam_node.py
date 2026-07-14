@@ -1,61 +1,124 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
+from std_msgs.msg import String
 from cv_bridge import CvBridge
 import cv2
+import time
+
 
 class CamNode(Node):
     def __init__(self):
         super().__init__('cam_node')
-        self.bridge = CvBridge()
-        
-        # 🟢 SỬA LỖI 1: Đổi tên topic thành /tennis/raw_image để nuôi Gói 2 (AI YOLO)
-        self.publisher_ = self.create_publisher(Image, '/tennis/raw_image', 10)
-        
-        # Đường dẫn luồng Stream từ xa của con Jetson Nano
-        self.video_path = 'http://192.168.1.5:5000/video_feed'
-        self.cap = cv2.VideoCapture(self.video_path)
-        
-        if not self.cap.isOpened():
-            self.get_logger().error("Gói 1: Không thể kết nối tới luồng ảnh của Jetson!")
-            return
-            
-        self.get_logger().info("Gói 1: Đang chờ 6 giây để các Node AI và UI ổn định hệ thống...")
-        
-        # 🟢 SỬA LỖI 2: Dùng One-shot Timer chờ 6 giây cực kỳ chuyên nghiệp (Không chặn luồng máy ảo)
-        self.startup_timer = self.create_timer(6.0, self.start_publishing_stream)
 
-    def start_publishing_stream(self):
-        """ Hàm này tự động kích hoạt sau khi hết 6 giây đếm ngược """
-        self.startup_timer.cancel() # Hủy bỏ timer đếm ngược một lần
-        
-        # Chính thức kích hoạt timer đọc khung hình liên tục (~30 FPS)
-        self.timer = self.create_timer(0.03, self.timer_callback)
-        self.get_logger().info("Gói 1: Node Cam CHÍNH THỨC phát luồng dữ liệu video thô!")
+        self.bridge = CvBridge()
+
+        self.image_pub = self.create_publisher(
+            Image,
+            '/tennis/raw_image',
+            10
+        )
+
+        self.timing_pub = self.create_publisher(
+            String,
+            '/tennis/cam_timing',
+            10
+        )
+
+        self.video_path = '/home/honvo/Desktop/NCKH/data_test/tennis ball.mp4'
+        self.cap = cv2.VideoCapture(self.video_path)
+
+        if not self.cap.isOpened():
+            self.get_logger().error(
+                f"Node 1: Không thể mở video: {self.video_path}"
+            )
+            return
+
+        self.frame_id = 0
+
+        self.get_logger().info(
+            "Node 1: Chờ 6 giây để các node khác ổn định..."
+        )
+
+        self.startup_timer = self.create_timer(
+            6.0,
+            self.start_stream
+        )
+
+    def start_stream(self):
+        self.startup_timer.cancel()
+
+        # 0.03s ~ 33 FPS
+        self.timer = self.create_timer(
+            0.03,
+            self.timer_callback
+        )
+
+        self.get_logger().info(
+            "Node 1: Bắt đầu phát frame và đo thời gian gửi frame."
+        )
 
     def timer_callback(self):
+        t1_start = time.perf_counter()
+
         ret, frame = self.cap.read()
-        
-        # 🟢 SỬA LỖI 3: Cơ chế chống rớt mạng Wi-Fi nội bộ
+
         if not ret:
-            self.get_logger().warn("Hệ thống: Mất kết nối với Jetson! Đang tự động kết nối lại luồng mạng...")
-            self.cap.open(self.video_path) # Ép mở lại cổng kết nối mạng
+            self.get_logger().info(
+                "Node 1: Đã đọc hết video."
+            )
+            self.timer.cancel()
             return
-            
-        # Resize giảm 50% kích thước siêu mượt của bro giữ nguyên
-        h, w = frame.shape[:2]
-        resized_frame = cv2.resize(frame, (w // 2, h // 2))
-        
-        # Đóng gói ảnh OpenCV thành định dạng ROS 2 và bắn đi cho AI YOLO
-        img_msg = self.bridge.cv2_to_imgmsg(resized_frame, encoding="bgr8")
-        self.publisher_.publish(img_msg)
+
+        self.frame_id += 1
+
+        # Resize frame
+        resized_frame = cv2.resize(frame, (320, 320))
+
+        # Convert OpenCV image sang ROS Image
+        img_msg = self.bridge.cv2_to_imgmsg(
+            resized_frame,
+            encoding='bgr8'
+        )
+
+        img_msg.header.frame_id = str(self.frame_id)
+        img_msg.header.stamp = self.get_clock().now().to_msg()
+
+        # Publish ảnh lên topic
+        self.image_pub.publish(img_msg)
+
+        t1_end = time.perf_counter()
+        node1_send_ms = (t1_end - t1_start) * 1000.0
+
+        # Publish thời gian Node 1
+        timing_msg = String()
+        timing_msg.data = f"{self.frame_id},{node1_send_ms:.4f}"
+        self.timing_pub.publish(timing_msg)
+
+        self.get_logger().info(
+            f"Node 1 | Frame {self.frame_id} | Send frame: {node1_send_ms:.4f} ms"
+        )
+
+    def destroy_node(self):
+        if hasattr(self, 'cap') and self.cap.isOpened():
+            self.cap.release()
+
+        super().destroy_node()
+
 
 def main(args=None):
     rclpy.init(args=args)
+
     node = CamNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        node.get_logger().info("Node 1: Dừng bằng Ctrl+C.")
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()
