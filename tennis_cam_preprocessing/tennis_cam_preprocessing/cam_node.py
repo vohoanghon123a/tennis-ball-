@@ -5,46 +5,64 @@ import rclpy
 
 from cv_bridge import CvBridge
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 
 class CamNode(Node):
+    """
+    Nhận ảnh từ camera ảo Gazebo:
+
+        /tennis/gazebo_image
+
+    Sau đó:
+        - chuyển ROS Image sang OpenCV
+        - resize ảnh
+        - tự tạo frame_id dạng số
+        - publish sang /tennis/raw_image
+        - publish thời gian xử lý sang /tennis/cam_timing
+    """
+
     def __init__(self):
         super().__init__('cam_node')
 
         self.bridge = CvBridge()
 
-        # ================= ROS PARAMETERS =================
-        # camera_id = 0 tương ứng với /dev/video0
-        self.declare_parameter('camera_id', 0)
-        self.declare_parameter('camera_width', 640)
-        self.declare_parameter('camera_height', 480)
-        self.declare_parameter('camera_fps', 30.0)
-        self.declare_parameter('output_size', 320)
+        # =====================================================
+        # ROS PARAMETERS
+        # =====================================================
 
-        self.camera_id = (
-            self.get_parameter('camera_id')
-            .get_parameter_value()
-            .integer_value
+        self.declare_parameter(
+            'input_topic',
+            '/tennis/gazebo_image'
         )
 
-        camera_width = (
-            self.get_parameter('camera_width')
-            .get_parameter_value()
-            .integer_value
+        self.declare_parameter(
+            'output_topic',
+            '/tennis/raw_image'
         )
 
-        camera_height = (
-            self.get_parameter('camera_height')
-            .get_parameter_value()
-            .integer_value
+        self.declare_parameter(
+            'output_size',
+            320
         )
 
-        self.camera_fps = (
-            self.get_parameter('camera_fps')
+        self.declare_parameter(
+            'keep_aspect_ratio',
+            False
+        )
+
+        self.input_topic = (
+            self.get_parameter('input_topic')
             .get_parameter_value()
-            .double_value
+            .string_value
+        )
+
+        self.output_topic = (
+            self.get_parameter('output_topic')
+            .get_parameter_value()
+            .string_value
         )
 
         self.output_size = (
@@ -53,11 +71,30 @@ class CamNode(Node):
             .integer_value
         )
 
-        # ================= ROS PUBLISHERS =================
+        self.keep_aspect_ratio = (
+            self.get_parameter('keep_aspect_ratio')
+            .get_parameter_value()
+            .bool_value
+        )
+
+        if self.output_size <= 0:
+            raise ValueError(
+                'output_size phải lớn hơn 0.'
+            )
+
+        if self.input_topic == self.output_topic:
+            raise ValueError(
+                'input_topic và output_topic không được giống nhau.'
+            )
+
+        # =====================================================
+        # PUBLISHERS
+        # =====================================================
+
         self.image_pub = self.create_publisher(
             Image,
-            '/tennis/raw_image',
-            10
+            self.output_topic,
+            qos_profile_sensor_data
         )
 
         self.timing_pub = self.create_publisher(
@@ -66,160 +103,245 @@ class CamNode(Node):
             10
         )
 
-        # ================= MỞ CAMERA =================
-        # Camera ID 0 thường là webcam tích hợp hoặc camera USB đầu tiên.
-        self.cap = cv2.VideoCapture(
-            self.camera_id,
-            cv2.CAP_V4L2
+        # =====================================================
+        # SUBSCRIBER
+        # =====================================================
+
+        self.image_sub = self.create_subscription(
+            Image,
+            self.input_topic,
+            self.image_callback,
+            qos_profile_sensor_data
         )
 
-        # Nếu backend V4L2 không mở được thì thử backend mặc định.
-        if not self.cap.isOpened():
-            self.get_logger().warning(
-                "Node 1: Không mở được camera bằng V4L2. "
-                "Đang thử backend mặc định."
-            )
-
-            self.cap.release()
-            self.cap = cv2.VideoCapture(self.camera_id)
-
-        if not self.cap.isOpened():
-            raise RuntimeError(
-                f"Node 1: Không thể mở camera ID {self.camera_id}. "
-                "Hãy kiểm tra /dev/video0, /dev/video1..."
-            )
-
-        # Yêu cầu camera sử dụng MJPG để giảm băng thông USB.
-        self.cap.set(
-            cv2.CAP_PROP_FOURCC,
-            cv2.VideoWriter_fourcc(*'MJPG')
-        )
-
-        self.cap.set(
-            cv2.CAP_PROP_FRAME_WIDTH,
-            camera_width
-        )
-
-        self.cap.set(
-            cv2.CAP_PROP_FRAME_HEIGHT,
-            camera_height
-        )
-
-        self.cap.set(
-            cv2.CAP_PROP_FPS,
-            self.camera_fps
-        )
-
-        # Giảm số frame cũ được giữ trong buffer.
-        self.cap.set(
-            cv2.CAP_PROP_BUFFERSIZE,
-            1
-        )
-
-        actual_width = int(
-            self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)
-        )
-
-        actual_height = int(
-            self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
-        )
-
-        actual_fps = self.cap.get(
-            cv2.CAP_PROP_FPS
-        )
+        # =====================================================
+        # BIẾN TRẠNG THÁI
+        # =====================================================
 
         self.frame_id = 0
-        self.failed_read_count = 0
+        self.failed_frame_count = 0
 
         self.get_logger().info(
-            f"Node 1: Đã mở camera ID {self.camera_id} | "
-            f"{actual_width}x{actual_height} | "
-            f"FPS yêu cầu: {self.camera_fps:.1f} | "
-            f"FPS camera báo về: {actual_fps:.1f}"
+            'Node 1: CamNode sử dụng camera ảo Gazebo.'
         )
 
         self.get_logger().info(
-            "Node 1: Chờ 6 giây để các node khác ổn định..."
-        )
-
-        self.startup_timer = self.create_timer(
-            6.0,
-            self.start_stream
-        )
-
-    def start_stream(self):
-        self.startup_timer.cancel()
-
-        # Ví dụ 30 FPS tương ứng khoảng 0.0333 giây/frame.
-        timer_period = 1.0 / max(self.camera_fps, 1.0)
-
-        self.timer = self.create_timer(
-            timer_period,
-            self.timer_callback
+            f'Node 1: Nhận ảnh từ: {self.input_topic}'
         )
 
         self.get_logger().info(
-            "Node 1: Bắt đầu lấy hình ảnh từ camera."
+            f'Node 1: Publish ảnh đến: {self.output_topic}'
         )
 
-    def timer_callback(self):
-        t1_start = time.perf_counter()
+        self.get_logger().info(
+            f'Node 1: Kích thước đầu ra: '
+            f'{self.output_size}x{self.output_size}'
+        )
 
-        ret, frame = self.cap.read()
+        self.get_logger().info(
+            f'Node 1: Giữ tỷ lệ ảnh: '
+            f'{self.keep_aspect_ratio}'
+        )
 
-        if not ret or frame is None:
-            self.failed_read_count += 1
+    def resize_with_padding(self, frame):
+        """
+        Resize ảnh nhưng giữ nguyên tỷ lệ.
 
-            # Tránh in lỗi liên tục làm đầy terminal.
-            if self.failed_read_count % 30 == 1:
-                self.get_logger().warning(
-                    "Node 1: Không đọc được frame từ camera."
+        Ví dụ:
+            640x480
+                ↓
+            320x240
+                ↓
+            thêm viền đen để thành 320x320
+        """
+
+        original_height, original_width = frame.shape[:2]
+
+        scale = min(
+            self.output_size / original_width,
+            self.output_size / original_height
+        )
+
+        new_width = max(
+            1,
+            int(round(original_width * scale))
+        )
+
+        new_height = max(
+            1,
+            int(round(original_height * scale))
+        )
+
+        resized = cv2.resize(
+            frame,
+            (new_width, new_height),
+            interpolation=cv2.INTER_LINEAR
+        )
+
+        vertical_padding = (
+            self.output_size - new_height
+        )
+
+        horizontal_padding = (
+            self.output_size - new_width
+        )
+
+        top = vertical_padding // 2
+        bottom = vertical_padding - top
+
+        left = horizontal_padding // 2
+        right = horizontal_padding - left
+
+        output_frame = cv2.copyMakeBorder(
+            resized,
+            top=top,
+            bottom=bottom,
+            left=left,
+            right=right,
+            borderType=cv2.BORDER_CONSTANT,
+            value=(0, 0, 0)
+        )
+
+        return output_frame
+
+    def image_callback(self, msg):
+        """
+        Hàm được gọi mỗi khi nhận một frame mới từ Gazebo.
+        """
+
+        callback_start = time.perf_counter()
+
+        # =====================================================
+        # CHUYỂN ROS IMAGE → OPENCV
+        # =====================================================
+
+        try:
+            frame = self.bridge.imgmsg_to_cv2(
+                msg,
+                desired_encoding='bgr8'
+            )
+
+        except Exception as error:
+            self.failed_frame_count += 1
+
+            if self.failed_frame_count % 30 == 1:
+                self.get_logger().error(
+                    'Node 1: Không chuyển được ROS Image '
+                    f'sang OpenCV: {error}'
                 )
 
             return
 
-        self.failed_read_count = 0
+        if frame is None or frame.size == 0:
+            self.failed_frame_count += 1
+
+            if self.failed_frame_count % 30 == 1:
+                self.get_logger().warning(
+                    'Node 1: Frame nhận từ Gazebo bị rỗng.'
+                )
+
+            return
+
+        self.failed_frame_count = 0
+
+        # =====================================================
+        # TẠO FRAME ID DẠNG SỐ
+        # =====================================================
+
         self.frame_id += 1
+        current_frame_id = self.frame_id
 
-        # Giữ kích thước 320x320 giống chương trình cũ.
-        resized_frame = cv2.resize(
-            frame,
-            (self.output_size, self.output_size)
+        # =====================================================
+        # RESIZE ẢNH
+        # =====================================================
+
+        if self.keep_aspect_ratio:
+            processed_frame = self.resize_with_padding(
+                frame
+            )
+
+        else:
+            processed_frame = cv2.resize(
+                frame,
+                (
+                    self.output_size,
+                    self.output_size
+                ),
+                interpolation=cv2.INTER_LINEAR
+            )
+
+        # =====================================================
+        # CHUYỂN OPENCV → ROS IMAGE
+        # =====================================================
+
+        try:
+            output_msg = self.bridge.cv2_to_imgmsg(
+                processed_frame,
+                encoding='bgr8'
+            )
+
+        except Exception as error:
+            self.get_logger().error(
+                'Node 1: Không chuyển được OpenCV sang '
+                f'ROS Image: {error}'
+            )
+
+            return
+
+        # Giữ timestamp của ảnh Gazebo.
+        output_msg.header.stamp = msg.header.stamp
+
+        # Không giữ frame_id của Gazebo vì nó là chuỗi:
+        # test_camera/camera_link/rgb_camera
+        #
+        # Thay bằng số:
+        # 1, 2, 3, 4, ...
+        output_msg.header.frame_id = str(
+            current_frame_id
         )
 
-        # Chuyển ảnh OpenCV sang ROS Image.
-        img_msg = self.bridge.cv2_to_imgmsg(
-            resized_frame,
-            encoding='bgr8'
+        # Publish ảnh cho AiNode và UiNode.
+        self.image_pub.publish(
+            output_msg
         )
 
-        img_msg.header.frame_id = str(self.frame_id)
-        img_msg.header.stamp = self.get_clock().now().to_msg()
+        # =====================================================
+        # TÍNH THỜI GIAN XỬ LÝ
+        # =====================================================
 
-        # Publish ảnh camera.
-        self.image_pub.publish(img_msg)
+        processing_time_ms = (
+            time.perf_counter() - callback_start
+        ) * 1000.0
 
-        t1_end = time.perf_counter()
-        node1_send_ms = (t1_end - t1_start) * 1000.0
+        # =====================================================
+        # PUBLISH THỜI GIAN
+        # =====================================================
 
-        # Publish thời gian xử lý của Node 1.
         timing_msg = String()
+
         timing_msg.data = (
-            f"{self.frame_id},{node1_send_ms:.4f}"
+            f'{current_frame_id},'
+            f'{processing_time_ms:.4f}'
         )
 
-        self.timing_pub.publish(timing_msg)
-
-        self.get_logger().info(
-            f"Node 1 | Frame {self.frame_id} | "
-            f"Send frame: {node1_send_ms:.4f} ms"
+        self.timing_pub.publish(
+            timing_msg
         )
 
-    def destroy_node(self):
-        if hasattr(self, 'cap') and self.cap.isOpened():
-            self.cap.release()
+        # Chỉ log mỗi 30 frame.
+        if current_frame_id % 30 == 0:
+            input_height, input_width = frame.shape[:2]
 
-        super().destroy_node()
+            output_height, output_width = (
+                processed_frame.shape[:2]
+            )
+
+            self.get_logger().info(
+                f'Node 1 | Frame {current_frame_id} | '
+                f'Input: {input_width}x{input_height} | '
+                f'Output: {output_width}x{output_height} | '
+                f'Process: {processing_time_ms:.4f} ms'
+            )
 
 
 def main(args=None):
@@ -234,11 +356,13 @@ def main(args=None):
     except KeyboardInterrupt:
         if node is not None:
             node.get_logger().info(
-                "Node 1: Dừng bằng Ctrl+C."
+                'Node 1: Dừng bằng Ctrl+C.'
             )
 
     except Exception as error:
-        print(f"Lỗi khi chạy camera node: {error}")
+        print(
+            f'Lỗi khi chạy CamNode Gazebo: {error}'
+        )
 
     finally:
         if node is not None:

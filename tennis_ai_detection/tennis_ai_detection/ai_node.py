@@ -13,6 +13,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from ultralytics import YOLO
+from rclpy.qos import qos_profile_sensor_data
 
 
 class AiNode(Node):
@@ -62,7 +63,7 @@ class AiNode(Node):
             Image,
             '/tennis/raw_image',
             self.image_callback,
-            1
+            qos_profile_sensor_data
         )
 
         # =====================================================

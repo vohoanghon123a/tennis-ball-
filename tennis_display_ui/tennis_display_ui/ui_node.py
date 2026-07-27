@@ -1,18 +1,22 @@
 import sys
+
 sys.path.insert(
     0,
     '/home/honvo/ros2_new/tennis_env/lib/python3.12/site-packages'
 )
 
+import os
+import time
+from collections import OrderedDict
+
+import cv2
 import rclpy
+
+from cv_bridge import CvBridge
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
-from cv_bridge import CvBridge
-import cv2
-import time
-import os
-from collections import OrderedDict
 
 
 class UiNode(Node):
@@ -21,11 +25,17 @@ class UiNode(Node):
 
         self.bridge = CvBridge()
 
+        # ======================================================
+        # SUBSCRIBERS
+        # ======================================================
+
+        # Camera dùng BEST_EFFORT nên UI cũng phải dùng
+        # qos_profile_sensor_data.
         self.image_sub = self.create_subscription(
             Image,
             '/tennis/raw_image',
             self.image_callback,
-            10
+            qos_profile_sensor_data
         )
 
         self.cam_timing_sub = self.create_subscription(
@@ -49,6 +59,10 @@ class UiNode(Node):
             10
         )
 
+        # ======================================================
+        # CACHE
+        # ======================================================
+
         self.frame_cache = OrderedDict()
         self.cam_timing_cache = {}
         self.spatial_cache = {}
@@ -57,43 +71,74 @@ class UiNode(Node):
 
         self.max_cache_size = 100
 
-        run_id = time.strftime("%Y%m%d_%H%M%S")
+        # ======================================================
+        # CSV LOG
+        # ======================================================
+
+        run_id = time.strftime('%Y%m%d_%H%M%S')
+
         self.output_dir = (
-            f'/home/honvo/Desktop/NCKH/data_test/timing_run_{run_id}'
+            f'/home/honvo/Desktop/NCKH/data_test/'
+            f'timing_run_{run_id}'
         )
-        os.makedirs(self.output_dir, exist_ok=True)
+
+        os.makedirs(
+            self.output_dir,
+            exist_ok=True
+        )
 
         self.log_file_path = os.path.join(
             self.output_dir,
             'timing_log.csv'
         )
 
-        with open(self.log_file_path, 'w') as f:
-            f.write(
-                "frame_id,"
-                "node1_send_frame_ms,"
-                "node3_compute_position_ms,"
-                "node4_draw_display_ms,"
-                "total_without_ai_ms,"
-                "distance_z_mm,"
-                "conf,"
-                "cx,"
-                "cy,"
-                "diameter_px,"
-                "ball_count\n"
+        with open(
+            self.log_file_path,
+            'w',
+            encoding='utf-8'
+        ) as file:
+            file.write(
+                'frame_id,'
+                'node1_send_frame_ms,'
+                'node3_compute_position_ms,'
+                'node4_draw_display_ms,'
+                'total_without_ai_ms,'
+                'best_distance_z_mm,'
+                'best_conf,'
+                'best_cx,'
+                'best_cy,'
+                'best_diameter_px,'
+                'ball_count\n'
             )
 
-        self.get_logger().info(
-            "Node 4: UI chỉ vẽ box, không vẽ chữ lên ảnh."
+        self.window_name = 'Tennis Ball Detection'
+
+        cv2.namedWindow(
+            self.window_name,
+            cv2.WINDOW_NORMAL
         )
+
         self.get_logger().info(
-            f"Node 4: File log: {self.log_file_path}"
+            'Node 4: UI sẵn sàng hiển thị nhiều quả bóng.'
         )
+
+        self.get_logger().info(
+            f'Node 4: File log: {self.log_file_path}'
+        )
+
+    # ==========================================================
+    # IMAGE CALLBACK
+    # ==========================================================
 
     def image_callback(self, msg):
         try:
             frame_id = int(msg.header.frame_id)
-        except Exception:
+
+        except ValueError:
+            self.get_logger().warning(
+                f'Node 4: frame_id ảnh không phải số: '
+                f'{msg.header.frame_id}'
+            )
             return
 
         try:
@@ -101,9 +146,11 @@ class UiNode(Node):
                 msg,
                 desired_encoding='bgr8'
             )
-        except Exception as e:
+
+        except Exception as error:
             self.get_logger().error(
-                f"Node 4: Lỗi chuyển ảnh ROS sang OpenCV: {e}"
+                f'Node 4: Lỗi chuyển ROS Image sang OpenCV: '
+                f'{error}'
             )
             return
 
@@ -111,6 +158,10 @@ class UiNode(Node):
 
         while len(self.frame_cache) > self.max_cache_size:
             self.frame_cache.popitem(last=False)
+
+    # ==========================================================
+    # CAMERA TIMING CALLBACK
+    # ==========================================================
 
     def cam_timing_callback(self, msg):
         try:
@@ -124,132 +175,262 @@ class UiNode(Node):
 
             self.cam_timing_cache[frame_id] = node1_send_ms
 
+            self.trim_dictionary(
+                self.cam_timing_cache
+            )
+
             self.try_log_total(frame_id)
 
-        except Exception as e:
+        except Exception as error:
             self.get_logger().error(
-                f"Node 4: Lỗi đọc /tennis/cam_timing: {str(e)}"
+                f'Node 4: Lỗi đọc /tennis/cam_timing: '
+                f'{error}'
             )
+
+    # ==========================================================
+    # SPATIAL CALLBACK
+    # ==========================================================
 
     def spatial_callback(self, msg):
-        try:
-            data = msg.data.split(',')
+        """
+        Format mới:
 
-            if len(data) != 7:
-                self.get_logger().warn(
-                    f"Node 4: Sai format /tennis/spatial_data: {msg.data}"
+        frame_id|
+        cx,cy,conf,diameter_px,distance_z_mm;
+        cx,cy,conf,diameter_px,distance_z_mm;
+        ...
+        """
+
+        try:
+            if '|' not in msg.data:
+                self.get_logger().warning(
+                    'Node 4: Sai format /tennis/spatial_data: '
+                    f'{msg.data}'
                 )
                 return
 
-            frame_id = int(data[0])
+            frame_part, balls_part = msg.data.split(
+                '|',
+                1
+            )
+
+            frame_id = int(frame_part)
+            balls = []
+
+            if balls_part.strip():
+                ball_items = balls_part.split(';')
+
+                for item in ball_items:
+                    item = item.strip()
+
+                    if not item:
+                        continue
+
+                    data = item.split(',')
+
+                    if len(data) != 5:
+                        self.get_logger().warning(
+                            'Node 4: Bỏ qua spatial item '
+                            f'sai format: {item}'
+                        )
+                        continue
+
+                    try:
+                        ball = {
+                            'cx': float(data[0]),
+                            'cy': float(data[1]),
+                            'conf': float(data[2]),
+                            'diameter_px': float(data[3]),
+                            'distance_z_mm': float(data[4])
+                        }
+
+                    except ValueError:
+                        continue
+
+                    balls.append(ball)
 
             self.spatial_cache[frame_id] = {
-                "cx": float(data[1]),
-                "cy": float(data[2]),
-                "conf": float(data[3]),
-                "diameter_px": float(data[4]),
-                "distance_z_mm": float(data[5]),
-                "node3_compute_ms": float(data[6])
+                'balls': balls,
+                'node3_compute_ms': 0.0
             }
 
-            if len(self.spatial_cache) > self.max_cache_size:
-                oldest_key = sorted(self.spatial_cache.keys())[0]
-                self.spatial_cache.pop(oldest_key, None)
+            self.trim_dictionary(
+                self.spatial_cache
+            )
 
             self.try_log_total(frame_id)
 
-        except Exception as e:
+        except Exception as error:
             self.get_logger().error(
-                f"Node 4: Lỗi đọc /tennis/spatial_data: {str(e)}"
+                f'Node 4: Lỗi đọc /tennis/spatial_data: '
+                f'{error}'
             )
 
+    # ==========================================================
+    # PIXEL CALLBACK
+    # ==========================================================
+
     def pixel_callback(self, msg):
+        """
+        Format:
+
+        frame_id|
+        cx,cy,conf,x1,y1,x2,y2;
+        cx,cy,conf,x1,y1,x2,y2;
+        ...
+        """
+
         try:
             if '|' not in msg.data:
-                self.get_logger().warn(
-                    f"Node 4: Sai format /tennis/pixels: {msg.data}"
+                self.get_logger().warning(
+                    'Node 4: Sai format /tennis/pixels: '
+                    f'{msg.data}'
                 )
                 return
 
-            frame_part, boxes_part = msg.data.split('|', 1)
+            frame_part, boxes_part = msg.data.split(
+                '|',
+                1
+            )
+
             frame_id = int(frame_part)
 
             if frame_id not in self.frame_cache:
-                self.get_logger().warn(
-                    f"Node 4: Chưa có ảnh gốc cho frame_id={frame_id}"
+                self.get_logger().warning(
+                    'Node 4: Chưa có ảnh gốc cho '
+                    f'frame_id={frame_id}'
                 )
                 return
 
             frame = self.frame_cache[frame_id].copy()
 
-            t4_start = time.perf_counter()
+            draw_start = time.perf_counter()
 
-            ball_items = boxes_part.split(';')
             ball_count = 0
+            detected_balls = []
 
-            best_conf = -1.0
-            best_cx = -1
-            best_cy = -1
+            if boxes_part.strip():
+                ball_items = boxes_part.split(';')
 
-            for item in ball_items:
-                data = item.split(',')
+                for item in ball_items:
+                    item = item.strip()
 
-                if len(data) != 7:
-                    continue
+                    if not item:
+                        continue
 
-                cx = int(float(data[0]))
-                cy = int(float(data[1]))
-                conf = float(data[2])
+                    data = item.split(',')
 
-                x1 = int(float(data[3]))
-                y1 = int(float(data[4]))
-                x2 = int(float(data[5]))
-                y2 = int(float(data[6]))
+                    if len(data) != 7:
+                        continue
 
-                ball_count += 1
+                    try:
+                        cx = int(float(data[0]))
+                        cy = int(float(data[1]))
+                        conf = float(data[2])
 
-                # Chỉ vẽ box, không vẽ chữ, không vẽ tọa độ
-                cv2.rectangle(
-                    frame,
-                    (x1, y1),
-                    (x2, y2),
-                    (0, 255, 0),
-                    1,
-                    cv2.LINE_8
-                )
+                        x1 = int(float(data[3]))
+                        y1 = int(float(data[4]))
+                        x2 = int(float(data[5]))
+                        y2 = int(float(data[6]))
 
-                if conf > best_conf:
-                    best_conf = conf
-                    best_cx = cx
-                    best_cy = cy
+                    except ValueError:
+                        continue
 
-            cv2.imshow("Tennis Ball Detection", frame)
+                    if x2 <= x1 or y2 <= y1:
+                        continue
+
+                    ball_count += 1
+
+                    detected_balls.append(
+                        {
+                            'cx': cx,
+                            'cy': cy,
+                            'conf': conf,
+                            'x1': x1,
+                            'y1': y1,
+                            'x2': x2,
+                            'y2': y2
+                        }
+                    )
+
+                    # Vẽ box cho tất cả quả bóng.
+                    cv2.rectangle(
+                        frame,
+                        (x1, y1),
+                        (x2, y2),
+                        (0, 255, 0),
+                        1,
+                        cv2.LINE_8
+                    )
+
+                    # Vẽ tâm bóng.
+                    cv2.circle(
+                        frame,
+                        (cx, cy),
+                        2,
+                        (0, 0, 255),
+                        -1
+                    )
+
+            # Hiển thị số bóng trên góc ảnh.
+            cv2.putText(
+                frame,
+                f'Balls: {ball_count}',
+                (8, 20),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (0, 255, 0),
+                1,
+                cv2.LINE_AA
+            )
+
+            cv2.imshow(
+                self.window_name,
+                frame
+            )
+
             cv2.waitKey(1)
 
-            t4_end = time.perf_counter()
-            node4_draw_ms = (t4_end - t4_start) * 1000.0
+            node4_draw_ms = (
+                time.perf_counter() - draw_start
+            ) * 1000.0
+
+            best_ball = None
+
+            if detected_balls:
+                best_ball = max(
+                    detected_balls,
+                    key=lambda ball: ball['conf']
+                )
 
             self.draw_cache[frame_id] = {
-                "node4_draw_ms": node4_draw_ms,
-                "cx": best_cx,
-                "cy": best_cy,
-                "conf": best_conf,
-                "ball_count": ball_count
+                'node4_draw_ms': node4_draw_ms,
+                'balls': detected_balls,
+                'ball_count': ball_count,
+                'best_ball': best_ball
             }
+
+            self.trim_dictionary(
+                self.draw_cache
+            )
 
             if frame_id % 10 == 0:
                 self.get_logger().info(
-                    f"Node 4 | Frame {frame_id} | "
-                    f"Draw {ball_count} boxes | "
-                    f"Draw display: {node4_draw_ms:.4f} ms"
+                    f'Node 4 | Frame {frame_id} | '
+                    f'Draw {ball_count} boxes | '
+                    f'Display: {node4_draw_ms:.4f} ms'
                 )
 
             self.try_log_total(frame_id)
 
-        except Exception as e:
+        except Exception as error:
             self.get_logger().error(
-                f"Node 4: Lỗi vẽ bbox: {str(e)}"
+                f'Node 4: Lỗi vẽ bbox: {error}'
             )
+
+    # ==========================================================
+    # CSV LOG
+    # ==========================================================
 
     def try_log_total(self, frame_id):
         if frame_id in self.logged_frames:
@@ -265,54 +446,105 @@ class UiNode(Node):
             return
 
         node1_send_ms = self.cam_timing_cache[frame_id]
-        node3_compute_ms = self.spatial_cache[frame_id]["node3_compute_ms"]
-        node4_draw_ms = self.draw_cache[frame_id]["node4_draw_ms"]
 
-        total_without_ai_ms = (
-            node1_send_ms +
-            node3_compute_ms +
-            node4_draw_ms
+        node3_compute_ms = self.spatial_cache[
+            frame_id
+        ].get(
+            'node3_compute_ms',
+            0.0
         )
 
-        distance_z_mm = self.spatial_cache[frame_id]["distance_z_mm"]
-        diameter_px = self.spatial_cache[frame_id]["diameter_px"]
+        node4_draw_ms = self.draw_cache[
+            frame_id
+        ]['node4_draw_ms']
 
-        cx = self.draw_cache[frame_id]["cx"]
-        cy = self.draw_cache[frame_id]["cy"]
-        conf = self.draw_cache[frame_id]["conf"]
-        ball_count = self.draw_cache[frame_id]["ball_count"]
+        total_without_ai_ms = (
+            node1_send_ms
+            + node3_compute_ms
+            + node4_draw_ms
+        )
 
-        with open(self.log_file_path, 'a') as f:
-            f.write(
-                f"{frame_id},"
-                f"{node1_send_ms:.4f},"
-                f"{node3_compute_ms:.4f},"
-                f"{node4_draw_ms:.4f},"
-                f"{total_without_ai_ms:.4f},"
-                f"{distance_z_mm:.2f},"
-                f"{conf:.3f},"
-                f"{cx},"
-                f"{cy},"
-                f"{diameter_px:.1f},"
-                f"{ball_count}\n"
+        spatial_balls = self.spatial_cache[
+            frame_id
+        ]['balls']
+
+        best_spatial_ball = None
+
+        if spatial_balls:
+            best_spatial_ball = max(
+                spatial_balls,
+                key=lambda ball: ball['conf']
+            )
+
+        if best_spatial_ball is not None:
+            distance_z_mm = best_spatial_ball[
+                'distance_z_mm'
+            ]
+
+            diameter_px = best_spatial_ball[
+                'diameter_px'
+            ]
+
+            conf = best_spatial_ball['conf']
+            cx = best_spatial_ball['cx']
+            cy = best_spatial_ball['cy']
+
+        else:
+            distance_z_mm = -1.0
+            diameter_px = -1.0
+            conf = -1.0
+            cx = -1.0
+            cy = -1.0
+
+        ball_count = self.draw_cache[
+            frame_id
+        ]['ball_count']
+
+        with open(
+            self.log_file_path,
+            'a',
+            encoding='utf-8'
+        ) as file:
+            file.write(
+                f'{frame_id},'
+                f'{node1_send_ms:.4f},'
+                f'{node3_compute_ms:.4f},'
+                f'{node4_draw_ms:.4f},'
+                f'{total_without_ai_ms:.4f},'
+                f'{distance_z_mm:.2f},'
+                f'{conf:.3f},'
+                f'{cx:.1f},'
+                f'{cy:.1f},'
+                f'{diameter_px:.1f},'
+                f'{ball_count}\n'
             )
 
         self.logged_frames.add(frame_id)
 
         if frame_id % 10 == 0:
             self.get_logger().info(
-                f"TOTAL WITHOUT AI | Frame {frame_id} | "
-                f"N1: {node1_send_ms:.4f} ms + "
-                f"N3: {node3_compute_ms:.4f} ms + "
-                f"N4: {node4_draw_ms:.4f} ms = "
-                f"{total_without_ai_ms:.4f} ms"
+                f'TOTAL WITHOUT AI | Frame {frame_id} | '
+                f'N1: {node1_send_ms:.4f} ms + '
+                f'N3: {node3_compute_ms:.4f} ms + '
+                f'N4: {node4_draw_ms:.4f} ms = '
+                f'{total_without_ai_ms:.4f} ms'
             )
+
+    # ==========================================================
+    # CACHE CLEANUP
+    # ==========================================================
+
+    def trim_dictionary(self, cache):
+        while len(cache) > self.max_cache_size:
+            oldest_key = min(cache.keys())
+            cache.pop(oldest_key, None)
 
     def destroy_node(self):
         cv2.destroyAllWindows()
 
         self.get_logger().info(
-            f"Node 4: Đã lưu log tại: {self.log_file_path}"
+            f'Node 4: Đã lưu log tại: '
+            f'{self.log_file_path}'
         )
 
         super().destroy_node()
@@ -325,11 +557,17 @@ def main(args=None):
 
     try:
         rclpy.spin(node)
+
     except KeyboardInterrupt:
-        node.get_logger().info("Node 4: Dừng bằng Ctrl+C.")
+        node.get_logger().info(
+            'Node 4: Dừng bằng Ctrl+C.'
+        )
+
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
