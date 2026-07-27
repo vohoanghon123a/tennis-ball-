@@ -1,0 +1,839 @@
+<?xml version="1.0" ?>
+<sdf version="1.10">
+
+  <world name="tennis_world">
+
+    <!-- ===================================================== -->
+    <!-- HỆ THỐNG CẦN THIẾT CỦA GAZEBO                         -->
+    <!-- ===================================================== -->
+
+    <plugin
+      filename="gz-sim-physics-system"
+      name="gz::sim::systems::Physics">
+    </plugin>
+
+    <plugin
+      filename="gz-sim-user-commands-system"
+      name="gz::sim::systems::UserCommands">
+    </plugin>
+
+    <plugin
+      filename="gz-sim-scene-broadcaster-system"
+      name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+
+    <plugin
+      filename="gz-sim-sensors-system"
+      name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <!-- ===================================================== -->
+    <!-- ÁNH SÁNG                                              -->
+    <!-- ===================================================== -->
+
+    <light type="directional" name="sun">
+
+      <cast_shadows>true</cast_shadows>
+
+      <pose>0 0 15 0 0 0</pose>
+
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+
+      <specular>0.3 0.3 0.3 1</specular>
+
+      <direction>-0.4 0.2 -1</direction>
+
+    </light>
+
+    <!-- ===================================================== -->
+    <!-- MẶT SÂN                                               -->
+    <!-- Kích thước nền lớn hơn phần sân thi đấu               -->
+    <!-- ===================================================== -->
+
+    <model name="tennis_ground">
+
+      <static>true</static>
+
+      <link name="ground_link">
+
+        <collision name="ground_collision">
+
+          <geometry>
+            <box>
+              <size>18 32 0.10</size>
+            </box>
+          </geometry>
+
+        </collision>
+
+        <visual name="ground_visual">
+
+          <geometry>
+            <box>
+              <size>18 32 0.10</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>0.08 0.35 0.42 1</ambient>
+            <diffuse>0.08 0.35 0.42 1</diffuse>
+            <specular>0.02 0.02 0.02 1</specular>
+          </material>
+
+        </visual>
+
+      </link>
+
+      <!-- Mặt trên của sân ở Z = 0 -->
+      <pose>0 0 -0.05 0 0 0</pose>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- ĐƯỜNG BIÊN SÂN ĐÔI                                   -->
+    <!-- Sân dài 23.77 m, rộng 10.97 m                         -->
+    <!-- Các đường kẻ được nâng lên 2 mm để tránh nhấp nháy    -->
+    <!-- ===================================================== -->
+
+    <!-- Biên trái -->
+
+    <model name="left_doubles_sideline">
+
+      <static>true</static>
+
+      <pose>-5.485 0 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>0.05 23.77 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Biên phải -->
+
+    <model name="right_doubles_sideline">
+
+      <static>true</static>
+
+      <pose>5.485 0 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>0.05 23.77 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Đường cuối sân phía trước -->
+
+    <model name="front_baseline">
+
+      <static>true</static>
+
+      <pose>0 -11.885 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>10.97 0.05 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Đường cuối sân phía sau -->
+
+    <model name="rear_baseline">
+
+      <static>true</static>
+
+      <pose>0 11.885 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>10.97 0.05 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- ĐƯỜNG BIÊN SÂN ĐƠN                                   -->
+    <!-- Rộng 8.23 m, mỗi biên cách tâm 4.115 m                -->
+    <!-- ===================================================== -->
+
+    <model name="left_singles_sideline">
+
+      <static>true</static>
+
+      <pose>-4.115 0 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>0.04 23.77 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <model name="right_singles_sideline">
+
+      <static>true</static>
+
+      <pose>4.115 0 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>0.04 23.77 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- ĐƯỜNG GIAO BÓNG                                      -->
+    <!-- Mỗi đường cách lưới khoảng 6.40 m                     -->
+    <!-- ===================================================== -->
+
+    <model name="front_service_line">
+
+      <static>true</static>
+
+      <pose>0 -6.40 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>8.23 0.04 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <model name="rear_service_line">
+
+      <static>true</static>
+
+      <pose>0 6.40 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>8.23 0.04 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Đường giữa ô giao bóng -->
+
+    <model name="center_service_line">
+
+      <static>true</static>
+
+      <pose>0 0 0.003 0 0 0</pose>
+
+      <link name="link">
+
+        <visual name="visual">
+
+          <geometry>
+            <box>
+              <size>0.04 12.80 0.006</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- LƯỚI TENNIS                                           -->
+    <!-- Đơn giản hóa thành một hộp mỏng                       -->
+    <!-- ===================================================== -->
+
+    <model name="tennis_net">
+
+      <static>true</static>
+
+      <pose>0 0 0 0 0 0</pose>
+
+      <link name="net_link">
+
+        <!-- Phần lưới -->
+
+        <visual name="net_visual">
+
+          <pose>0 0 0.48 0 0 0</pose>
+
+          <geometry>
+            <box>
+              <size>12.80 0.025 0.96</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>0.05 0.05 0.05 0.65</ambient>
+            <diffuse>0.05 0.05 0.05 0.65</diffuse>
+          </material>
+
+        </visual>
+
+        <!-- Dải trắng phía trên lưới -->
+
+        <visual name="net_top_band">
+
+          <pose>0 0 0.94 0 0 0</pose>
+
+          <geometry>
+            <box>
+              <size>12.80 0.04 0.06</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Trụ lưới bên trái -->
+
+    <model name="left_net_post">
+
+      <static>true</static>
+
+      <pose>-6.40 0 0.535 0 0 0</pose>
+
+      <link name="link">
+
+        <collision name="collision">
+
+          <geometry>
+            <cylinder>
+              <radius>0.04</radius>
+              <length>1.07</length>
+            </cylinder>
+          </geometry>
+
+        </collision>
+
+        <visual name="visual">
+
+          <geometry>
+            <cylinder>
+              <radius>0.04</radius>
+              <length>1.07</length>
+            </cylinder>
+          </geometry>
+
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Trụ lưới bên phải -->
+
+    <model name="right_net_post">
+
+      <static>true</static>
+
+      <pose>6.40 0 0.535 0 0 0</pose>
+
+      <link name="link">
+
+        <collision name="collision">
+
+          <geometry>
+            <cylinder>
+              <radius>0.04</radius>
+              <length>1.07</length>
+            </cylinder>
+          </geometry>
+
+        </collision>
+
+        <visual name="visual">
+
+          <geometry>
+            <cylinder>
+              <radius>0.04</radius>
+              <length>1.07</length>
+            </cylinder>
+          </geometry>
+
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- QUẢ BÓNG TENNIS ĐỘNG                                 -->
+    <!-- Đặt phía trước camera                                -->
+    <!-- ===================================================== -->
+
+    <model name="tennis_ball_1">
+
+      <!-- X Y Z -->
+      <pose>0 -8.0 0.04 0 0 0</pose>
+
+      <static>false</static>
+
+      <link name="ball_link">
+
+        <inertial>
+
+          <mass>0.057</mass>
+
+          <inertia>
+            <ixx>0.0000256</ixx>
+            <iyy>0.0000256</iyy>
+            <izz>0.0000256</izz>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyz>0</iyz>
+          </inertia>
+
+        </inertial>
+
+        <collision name="ball_collision">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <surface>
+
+            <friction>
+              <ode>
+                <mu>0.7</mu>
+                <mu2>0.7</mu2>
+              </ode>
+            </friction>
+
+            <bounce>
+              <restitution_coefficient>0.75</restitution_coefficient>
+              <threshold>0.01</threshold>
+            </bounce>
+
+          </surface>
+
+        </collision>
+
+        <visual name="ball_visual">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <!-- Màu vàng xanh để YOLO dễ nhận diện -->
+
+          <material>
+            <ambient>0.75 1.0 0.05 1</ambient>
+            <diffuse>0.75 1.0 0.05 1</diffuse>
+            <specular>0.15 0.15 0.15 1</specular>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+    <model name="tennis_ball_4">
+
+      <!-- X Y Z -->
+      <pose>1 -6.5 0.04 0 0 0</pose>
+
+      <static>false</static>
+
+      <link name="ball_link">
+
+        <inertial>
+
+          <mass>0.057</mass>
+
+          <inertia>
+            <ixx>0.0000256</ixx>
+            <iyy>0.0000256</iyy>
+            <izz>0.0000256</izz>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyz>0</iyz>
+          </inertia>
+
+        </inertial>
+
+        <collision name="ball_collision">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <surface>
+
+            <friction>
+              <ode>
+                <mu>0.7</mu>
+                <mu2>0.7</mu2>
+              </ode>
+            </friction>
+
+            <bounce>
+              <restitution_coefficient>0.75</restitution_coefficient>
+              <threshold>0.01</threshold>
+            </bounce>
+
+          </surface>
+
+        </collision>
+
+        <visual name="ball_visual">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <!-- Màu vàng xanh để YOLO dễ nhận diện -->
+
+          <material>
+            <ambient>0.75 1.0 0.05 1</ambient>
+            <diffuse>0.75 1.0 0.05 1</diffuse>
+            <specular>0.15 0.15 0.15 1</specular>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <model name="tennis_ball_3">
+
+      <!-- X Y Z -->
+      <pose>-1 -6.0 0.04 0 0 0</pose>
+
+      <static>false</static>
+
+      <link name="ball_link">
+
+        <inertial>
+
+          <mass>0.057</mass>
+
+          <inertia>
+            <ixx>0.0000256</ixx>
+            <iyy>0.0000256</iyy>
+            <izz>0.0000256</izz>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyz>0</iyz>
+          </inertia>
+
+        </inertial>
+
+        <collision name="ball_collision">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <surface>
+
+            <friction>
+              <ode>
+                <mu>0.7</mu>
+                <mu2>0.7</mu2>
+              </ode>
+            </friction>
+
+            <bounce>
+              <restitution_coefficient>0.75</restitution_coefficient>
+              <threshold>0.01</threshold>
+            </bounce>
+
+          </surface>
+
+        </collision>
+
+        <visual name="ball_visual">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <!-- Màu vàng xanh để YOLO dễ nhận diện -->
+
+          <material>
+            <ambient>0.75 1.0 0.05 1</ambient>
+            <diffuse>0.75 1.0 0.05 1</diffuse>
+            <specular>0.15 0.15 0.15 1</specular>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- Quả bóng thứ hai -->
+
+    <model name="tennis_ball_2">
+
+      <pose>-1.5 -7.0 0.05 0 0 0</pose>
+
+      <static>false</static>
+
+      <link name="ball_link">
+
+        <inertial>
+
+          <mass>0.057</mass>
+
+          <inertia>
+            <ixx>0.0000256</ixx>
+            <iyy>0.0000256</iyy>
+            <izz>0.0000256</izz>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyz>0</iyz>
+          </inertia>
+
+        </inertial>
+
+        <collision name="ball_collision">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+        </collision>
+
+        <visual name="ball_visual">
+
+          <geometry>
+            <sphere>
+              <radius>0.0335</radius>
+            </sphere>
+          </geometry>
+
+          <material>
+            <ambient>0.75 1.0 0.05 1</ambient>
+            <diffuse>0.75 1.0 0.05 1</diffuse>
+          </material>
+
+        </visual>
+
+      </link>
+
+    </model>
+
+    <!-- ===================================================== -->
+    <!-- CAMERA CỐ ĐỊNH ĐỂ THỬ YOLO                           -->
+    <!-- Camera nhìn dọc theo sân                             -->
+    <!-- ===================================================== -->
+
+    <model name="test_camera">
+
+      <static>true</static>
+
+      <!-- Camera đặt cuối sân, cao 0.55 m -->
+      <pose>0 -10.0 0.55 0 0 1.5708</pose>
+
+      <link name="camera_link">
+
+        <!-- Thân camera để nhìn thấy trong Gazebo -->
+
+        <visual name="camera_body">
+
+          <geometry>
+            <box>
+              <size>0.12 0.08 0.08</size>
+            </box>
+          </geometry>
+
+          <material>
+            <ambient>0.1 0.1 0.1 1</ambient>
+            <diffuse>0.1 0.1 0.1 1</diffuse>
+          </material>
+
+        </visual>
+
+       <sensor name="rgb_camera" type="camera">
+
+  <always_on>true</always_on>
+
+  <update_rate>30</update_rate>
+
+  <visualize>true</visualize>
+
+  <topic>/tennis/gazebo_image</topic>
+
+  <camera>
+
+    <horizontal_fov>1.047</horizontal_fov>
+
+    <image>
+      <width>640</width>
+      <height>480</height>
+      <format>R8G8B8</format>
+    </image>
+
+    <clip>
+      <near>0.05</near>
+      <far>40.0</far>
+    </clip>
+
+  </camera>
+
+</sensor>
+
+      </link>
+
+    </model>
+
+  </world>
+
+</sdf>
