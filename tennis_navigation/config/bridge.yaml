@@ -1,0 +1,15 @@
+- ros_topic_name: /tennis/cmd_vel
+  gz_topic_name: /tennis/cmd_vel
+  ros_type_name: geometry_msgs/msg/Twist
+  gz_type_name: gz.msgs.Twist
+  direction: ROS_TO_GZ
+  subscriber_queue: 10
+  publisher_queue: 10
+
+- ros_topic_name: /tennis/odom
+  gz_topic_name: /tennis/odom
+  ros_type_name: nav_msgs/msg/Odometry
+  gz_type_name: gz.msgs.Odometry
+  direction: GZ_TO_ROS
+  subscriber_queue: 10
+  publisher_queue: 10
