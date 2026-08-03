@@ -5,14 +5,18 @@ from launch import LaunchDescription
 from launch_ros.actions import Node
 
 
-def navigation_parameters():
-    return {
+def generate_launch_description():
+    navigation_share = get_package_share_directory('tennis_navigation')
+    bridge_config = os.path.join(navigation_share, 'config', 'bridge.yaml')
+
+    navigation_parameters = {
         'grid_resolution': 0.25,
         'map_min_x': -9.05,
         'map_max_x': 9.20,
         'map_min_y': -16.0,
         'map_max_y': 0.50,
 
+        # Pose và quỹ đạo hiện tại của robot.
         'patrol_start_x': -8.55,
         'patrol_start_y': -15.50,
         'patrol_length_x': 8.0,
@@ -26,20 +30,27 @@ def navigation_parameters():
         'robot_start_y': -15.50,
         'robot_start_yaw': 0.0,
 
-        'ball_trigger_distance': 4.0,
-        'goal_tolerance': 0.40,
+        # Lọc và gom bóng.
+        'minimum_confidence': 0.40,
+        'minimum_observations': 2,
+        'batch_min_count': 5,
+        'batch_max_wait_distance': 3.0,
+        'max_pickup_radius': 2.2,
+        'batch_max_count': 25,
+
+        # TSP: chính xác khi ít bóng, heuristic khi nhiều bóng.
+        'exact_tsp_limit': 8,
+        'tsp_local_search_passes': 4,
+
+        # Điều khiển mượt.
+        'goal_tolerance': 0.38,
+        'waypoint_tolerance': 0.14,
         'max_linear_speed': 0.35,
         'max_angular_speed': 0.90,
+        'max_linear_acceleration': 0.55,
+        'max_angular_acceleration': 1.80,
+        'rotate_only_angle': 0.60,
     }
-
-
-def generate_launch_description():
-    navigation_share = get_package_share_directory('tennis_navigation')
-    bridge_config = os.path.join(
-        navigation_share,
-        'config',
-        'bridge.yaml',
-    )
 
     return LaunchDescription([
         Node(
@@ -97,7 +108,7 @@ def generate_launch_description():
             executable='run_grid_navigation',
             name='grid_navigation_node',
             output='screen',
-            parameters=[navigation_parameters()],
+            parameters=[navigation_parameters],
         ),
         Node(
             package='tennis_navigation',
@@ -111,6 +122,7 @@ def generate_launch_description():
                 'map_max_y': 0.5,
                 'grid_step': 1.0,
                 'window_size': 760,
+                'render_period': 0.08,
             }],
         ),
     ])
