@@ -1,8 +1,9 @@
 import time
 
 import cv2
-import rclpy
+import rclpy  # for ROS 2
 
+# delacre library
 from cv_bridge import CvBridge
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -10,7 +11,7 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 
-class CamNode(Node):
+class CamNode(Node): ## initial a node from ROS2
     """
     Nhận ảnh từ camera ảo Gazebo:
 

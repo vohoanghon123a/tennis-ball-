@@ -3,9 +3,16 @@
 <package format="3">
   <name>tennis_cam_preprocessing</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="vohoanghon205@gmai.com">honvo</maintainer>
-  <license>TODO: License declaration</license>
+  <description>Camera preprocessing node for the tennis-ball pipeline.</description>
+  <maintainer email="vohoanghon205@gmail.com">honvo</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

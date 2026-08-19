@@ -1,7 +1,24 @@
-# Chặn tất cả các file rác python và dữ liệu nặng bên trong src
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# ROS 2 / colcon (chỉ nên tồn tại ở workspace root)
+build/
+install/
+log/
+
+# Virtual environments and editors
+.venv/
+venv/
+*.swp
+.vscode/
+.idea/
+
+# Models, recordings and local datasets
 *.mp4
 *.pt
 data_test/
-

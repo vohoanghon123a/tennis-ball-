@@ -1,0 +1,21 @@
+Nguồn:
+  repo=https://github.com/vohoanghon123a/tennis-ball-.git
+  branch=gazebo-simulation
+  commit=61ff88d21f627d620ed33e13f0fe34dc441382ee
+
+Chỉ 2 file khác GitHub:
+  tennis_gazebo/worlds/tennis_world.sdf
+  tennis_navigation/launch/tennis_full_navigation.launch.py
+
+Thay đổi:
+  - DiffDrive -> VelocityControl
+  - OdometryPublisher 50 Hz
+  - Xóa collision riêng của tennis_robot
+  - gravity=false riêng cho các link tennis_robot
+  - odom_relative_to_start=False để không cộng offset 2 lần
+
+Robot links=6
+Robot collisions removed=5
+Old plugins removed=1
+
+Backup cũ=/home/honvo/ros2_new/src/tennis_ball_backup_20260805_230724

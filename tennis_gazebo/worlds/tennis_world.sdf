@@ -497,13 +497,15 @@
     </model>
 
     <!-- ===================================================== -->
-    <!-- 20 QUẢ BÓNG Ở NỬA SÂN CHỨA ROBOT (PHÍA Y ÂM)          -->
-    <!-- Các bóng nằm trong biên sân và trong vùng zigzag xe quét -->
+    <!-- BỘ KIỂM THỬ TỔNG HỢP 20 BÓNG, CÓ THỂ TÁI LẬP:             -->
+    <!-- 1-2: bóng đơn; 3-5: che khuất thẳng hàng; 6-7: che một phần; -->
+    <!-- 8-9: cặp gần; 10-12: cụm dày; 13-14: sát hai biên;          -->
+    <!-- 15-16: giữa làn; 17-18: che chéo; 19-20: cặp xa đồng tia.  -->
     <!-- ===================================================== -->
 
     <model name="tennis_ball_1">
-      <pose>-4.80 -11.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-7.10 -15.55 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -555,8 +557,8 @@
     </model>
 
     <model name="tennis_ball_2">
-      <pose>-3.40 -11.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-3.90 -15.15 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -608,8 +610,8 @@
     </model>
 
     <model name="tennis_ball_3">
-      <pose>-2.10 -10.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-6.90 -14.55 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -661,8 +663,8 @@
     </model>
 
     <model name="tennis_ball_4">
-      <pose>-0.90 -10.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-5.05 -14.55 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -714,8 +716,8 @@
     </model>
 
     <model name="tennis_ball_5">
-      <pose>-4.40 -9.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-3.20 -14.55 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -767,8 +769,8 @@
     </model>
 
     <model name="tennis_ball_6">
-      <pose>-3.00 -9.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-7.20 -13.45 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -820,8 +822,8 @@
     </model>
 
     <model name="tennis_ball_7">
-      <pose>-1.70 -8.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-5.35 -13.38 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -873,8 +875,8 @@
     </model>
 
     <model name="tennis_ball_8">
-      <pose>-0.80 -8.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-2.90 -13.25 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -926,8 +928,8 @@
     </model>
 
     <model name="tennis_ball_9">
-      <pose>-4.90 -7.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-2.25 -13.32 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -979,8 +981,8 @@
     </model>
 
     <model name="tennis_ball_10">
-      <pose>-3.60 -7.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-6.70 -12.55 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1032,8 +1034,8 @@
     </model>
 
     <model name="tennis_ball_11">
-      <pose>-2.40 -6.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-6.35 -12.30 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1085,8 +1087,8 @@
     </model>
 
     <model name="tennis_ball_12">
-      <pose>-1.10 -6.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-5.95 -12.62 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1138,8 +1140,8 @@
     </model>
 
     <model name="tennis_ball_13">
-      <pose>-4.50 -5.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-7.65 -11.15 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1191,8 +1193,8 @@
     </model>
 
     <model name="tennis_ball_14">
-      <pose>-3.20 -5.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-1.05 -11.80 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1244,8 +1246,8 @@
     </model>
 
     <model name="tennis_ball_15">
-      <pose>-1.90 -4.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-4.65 -15.00 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1297,8 +1299,8 @@
     </model>
 
     <model name="tennis_ball_16">
-      <pose>-0.80 -4.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-3.20 -14.00 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1350,8 +1352,8 @@
     </model>
 
     <model name="tennis_ball_17">
-      <pose>-4.80 -3.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-7.00 -11.62 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1403,8 +1405,8 @@
     </model>
 
     <model name="tennis_ball_18">
-      <pose>-3.40 -3.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-5.20 -11.38 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1456,8 +1458,8 @@
     </model>
 
     <model name="tennis_ball_19">
-      <pose>-2.10 -2.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-3.00 -11.48 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1509,8 +1511,8 @@
     </model>
 
     <model name="tennis_ball_20">
-      <pose>-0.90 -1.50 0.04 0 0 0</pose>
-      <static>false</static>
+      <pose>-1.15 -11.48 0.04 0 0 0</pose>
+      <static>true</static>
       <allow_auto_disable>true</allow_auto_disable>
 
       <link name="ball_link">
@@ -1571,6 +1573,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <pose>-8.55 -15.5 0 0 0 0</pose>
 <static>false</static>
 <link name="chassis">
+  <gravity>false</gravity>
 <pose>0 0 0.12 0 0 0</pose>
 <inertial>
 <mass>5.0</mass>
@@ -1583,13 +1586,6 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <iyz>0</iyz>
 </inertia>
 </inertial>
-<collision name="collision">
-<geometry>
-<box>
-<size>0.45 0.30 0.08</size>
-</box>
-</geometry>
-</collision>
 <visual name="visual">
 <geometry>
 <box>
@@ -1606,6 +1602,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
  Bánh: cylinder phải quay 90 độ quanh X để trục nằm theo Y. 
 -->
 <link name="front_left_wheel">
+  <gravity>false</gravity>
 <pose>0.15 0.17 0.06 0 0 0</pose>
 <inertial>
 <mass>0.30</mass>
@@ -1618,24 +1615,6 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <iyz>0</iyz>
 </inertia>
 </inertial>
-<collision name="collision">
-<pose>0 0 0 1.5708 0 0</pose>
-<geometry>
-<cylinder>
-<radius>0.06</radius>
-<length>0.04</length>
-</cylinder>
-</geometry>
-<surface>
-<friction>
-<ode>
-<mu>1.0</mu>
-<mu2>0.20</mu2>
-<fdir1>1 0 0</fdir1>
-</ode>
-</friction>
-</surface>
-</collision>
 <visual name="visual">
 <pose>0 0 0 1.5708 0 0</pose>
 <geometry>
@@ -1647,6 +1626,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 </visual>
 </link>
 <link name="rear_left_wheel">
+  <gravity>false</gravity>
 <pose>-0.15 0.17 0.06 0 0 0</pose>
 <inertial>
 <mass>0.30</mass>
@@ -1659,24 +1639,6 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <iyz>0</iyz>
 </inertia>
 </inertial>
-<collision name="collision">
-<pose>0 0 0 1.5708 0 0</pose>
-<geometry>
-<cylinder>
-<radius>0.06</radius>
-<length>0.04</length>
-</cylinder>
-</geometry>
-<surface>
-<friction>
-<ode>
-<mu>1.0</mu>
-<mu2>0.20</mu2>
-<fdir1>1 0 0</fdir1>
-</ode>
-</friction>
-</surface>
-</collision>
 <visual name="visual">
 <pose>0 0 0 1.5708 0 0</pose>
 <geometry>
@@ -1688,6 +1650,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 </visual>
 </link>
 <link name="front_right_wheel">
+  <gravity>false</gravity>
 <pose>0.15 -0.17 0.06 0 0 0</pose>
 <inertial>
 <mass>0.30</mass>
@@ -1700,24 +1663,6 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <iyz>0</iyz>
 </inertia>
 </inertial>
-<collision name="collision">
-<pose>0 0 0 1.5708 0 0</pose>
-<geometry>
-<cylinder>
-<radius>0.06</radius>
-<length>0.04</length>
-</cylinder>
-</geometry>
-<surface>
-<friction>
-<ode>
-<mu>1.0</mu>
-<mu2>0.20</mu2>
-<fdir1>1 0 0</fdir1>
-</ode>
-</friction>
-</surface>
-</collision>
 <visual name="visual">
 <pose>0 0 0 1.5708 0 0</pose>
 <geometry>
@@ -1729,6 +1674,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 </visual>
 </link>
 <link name="rear_right_wheel">
+  <gravity>false</gravity>
 <pose>-0.15 -0.17 0.06 0 0 0</pose>
 <inertial>
 <mass>0.30</mass>
@@ -1741,24 +1687,6 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 <iyz>0</iyz>
 </inertia>
 </inertial>
-<collision name="collision">
-<pose>0 0 0 1.5708 0 0</pose>
-<geometry>
-<cylinder>
-<radius>0.06</radius>
-<length>0.04</length>
-</cylinder>
-</geometry>
-<surface>
-<friction>
-<ode>
-<mu>1.0</mu>
-<mu2>0.20</mu2>
-<fdir1>1 0 0</fdir1>
-</ode>
-</friction>
-</surface>
-</collision>
 <visual name="visual">
 <pose>0 0 0 1.57 0 0</pose>
 <geometry>
@@ -1814,6 +1742,7 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
 </axis>
 </joint>
 <link name="camera_link">
+  <gravity>false</gravity>
   <!-- Tâm link camera cao 180 mm; sensor nhô thêm 31 mm về trước. -->
   <pose>0.25 0 0.18 0 0 0</pose>
   <inertial>
@@ -1866,28 +1795,25 @@ Xóa model <model name="test_camera"> cũ để tránh hai camera cùng topic.
   <parent>chassis</parent>
   <child>camera_link</child>
 </joint>
-<plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-<left_joint>front_left_wheel_joint</left_joint>
-<left_joint>rear_left_wheel_joint</left_joint>
-<right_joint>front_right_wheel_joint</right_joint>
-<right_joint>rear_right_wheel_joint</right_joint>
-<wheel_separation>0.34</wheel_separation>
-<wheel_radius>0.06</wheel_radius>
-<topic>/tennis/cmd_vel</topic>
-<odom_topic>/tennis/odom</odom_topic>
-<tf_topic>/tennis/tf</tf_topic>
-<frame_id>odom</frame_id>
-<child_frame_id>tennis_robot/chassis</child_frame_id>
-<odom_publish_frequency>30</odom_publish_frequency>
-<min_linear_velocity>-0.60</min_linear_velocity>
-<max_linear_velocity>0.60</max_linear_velocity>
-<min_angular_velocity>-1.20</min_angular_velocity>
-<max_angular_velocity>1.20</max_angular_velocity>
-<min_linear_acceleration>-0.60</min_linear_acceleration>
-<max_linear_acceleration>0.60</max_linear_acceleration>
-<min_angular_acceleration>-1.50</min_angular_acceleration>
-<max_angular_acceleration>1.50</max_angular_acceleration>
-</plugin>
+
+
+  <!-- Chuyển động động học trực tiếp: không dùng ma sát bánh xe. -->
+  <plugin filename="gz-sim-velocity-control-system"
+          name="gz::sim::systems::VelocityControl">
+    <topic>/tennis/cmd_vel</topic>
+  </plugin>
+
+  <!-- Phát pose thực của model ở 50 Hz. -->
+  <plugin filename="gz-sim-odometry-publisher-system"
+          name="gz::sim::systems::OdometryPublisher">
+    <dimensions>2</dimensions>
+    <odom_publish_frequency>50</odom_publish_frequency>
+    <odom_topic>/tennis/odom</odom_topic>
+    <tf_topic>/tennis/tf</tf_topic>
+    <odom_frame>odom</odom_frame>
+    <robot_base_frame>tennis_robot/chassis</robot_base_frame>
+    <gaussian_noise>0</gaussian_noise>
+  </plugin>
 </model>
   </world>
 

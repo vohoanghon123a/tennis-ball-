@@ -14,9 +14,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='honvo',
-    maintainer_email='vohoanghon205@gmai.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer_email='vohoanghon205@gmail.com',
+    description='YOLO-based tennis-ball detection node for ROS 2.',
+    license='Apache-2.0',
     extras_require={
         'test': [
             'pytest',
@@ -24,8 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-        'run_ai=tennis_ai_detection.ai_node:main',
-        
+            'run_ai = tennis_ai_detection.ai_node:main',
         ],
     },
 )

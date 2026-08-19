@@ -1,13 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 import time
-from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
-import rclpy
 from geometry_msgs.msg import Pose, PoseArray, PoseStamped, Twist
 from nav_msgs.msg import Odometry, Path
+import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
@@ -73,23 +73,25 @@ class GridNavigationNode(Node):
 
         # ------------------------ Tracking ------------------------
         self.declare_parameter('minimum_confidence', 0.40)
-        self.declare_parameter('minimum_observations', 2)
+        self.declare_parameter('minimum_observations', 1)
         self.declare_parameter('tracking_match_distance', 0.70)
         self.declare_parameter('tracking_smoothing', 0.75)
         self.declare_parameter('track_keep_time', 180.0)
         self.declare_parameter('collected_suppression_distance', 0.75)
+        self.declare_parameter('target_deduplication_distance', 0.75)
 
-        # ---------------- Batch / TSP strategy -------------------
-        self.declare_parameter('batch_min_count', 5)
-        self.declare_parameter('batch_max_wait_distance', 3.0)
-        self.declare_parameter('max_pickup_radius', 2.2)
+        # ---------------- Immediate pickup / TSP -----------------
         self.declare_parameter('batch_max_count', 25)
         self.declare_parameter('exact_tsp_limit', 8)
         self.declare_parameter('tsp_local_search_passes', 4)
         self.declare_parameter('pickup_dwell_time', 0.35)
+        self.declare_parameter('pickup_result_timeout', 1.0)
 
         # ------------------------ Controller ----------------------
-        self.declare_parameter('goal_tolerance', 0.38)
+        # Nhỏ hơn tầm với collector để robot thật sự chạm bóng.
+        self.declare_parameter('goal_tolerance', 0.08)
+        # Bù sai số ước lượng camera: đi qua điểm dự đoán trước khi xác nhận nhặt.
+        self.declare_parameter('pickup_overshoot', 0.25)
         self.declare_parameter('waypoint_tolerance', 0.14)
         self.declare_parameter('max_linear_speed', 0.35)
         self.declare_parameter('max_angular_speed', 0.90)
@@ -139,20 +141,20 @@ class GridNavigationNode(Node):
         self.collected_suppression_distance = self._float(
             'collected_suppression_distance'
         )
-
-        self.batch_min_count = self._int('batch_min_count')
-        self.batch_max_wait_distance = self._float(
-            'batch_max_wait_distance'
+        self.target_deduplication_distance = self._float(
+            'target_deduplication_distance'
         )
-        self.max_pickup_radius = self._float('max_pickup_radius')
+
         self.batch_max_count = self._int('batch_max_count')
         self.exact_tsp_limit = self._int('exact_tsp_limit')
         self.tsp_local_search_passes = self._int(
             'tsp_local_search_passes'
         )
         self.pickup_dwell_time = self._float('pickup_dwell_time')
+        self.pickup_result_timeout = self._float('pickup_result_timeout')
 
         self.goal_tolerance = self._float('goal_tolerance')
+        self.pickup_overshoot = self._float('pickup_overshoot')
         self.waypoint_tolerance = self._float('waypoint_tolerance')
         self.max_linear_speed = self._float('max_linear_speed')
         self.max_angular_speed = self._float('max_angular_speed')
@@ -195,6 +197,9 @@ class GridNavigationNode(Node):
             self.odom_callback,
             10,
         )
+        self.create_subscription(
+            String, '/tennis/pickup_result', self.pickup_result_callback, 10
+        )
 
         self.cmd_pub = self.create_publisher(Twist, '/tennis/cmd_vel', 10)
         self.ball_world_pub = self.create_publisher(
@@ -211,6 +216,9 @@ class GridNavigationNode(Node):
         )
         self.target_pub = self.create_publisher(
             PoseStamped, '/tennis/target_ball', 10
+        )
+        self.pickup_pub = self.create_publisher(
+            PoseStamped, '/tennis/pickup_point', 10
         )
         self.resume_pub = self.create_publisher(
             PoseStamped, '/tennis/patrol_resume_point', 10
@@ -244,7 +252,9 @@ class GridNavigationNode(Node):
         self.batch_track_ids: List[int] = []
         self.batch_index = 0
         self.target_id: Optional[int] = None
+        self.pickup_approach_direction: Optional[WorldPoint] = None
         self.pickup_wait_until = 0.0
+        self.pickup_pending_id: Optional[int] = None
 
         self.saved_segment_index = self.patrol_index
         self.saved_segment_progress = 0.0
@@ -277,9 +287,7 @@ class GridNavigationNode(Node):
             'Batch navigation ready | '
             f'start=({self.patrol_start_x:.2f}, {self.patrol_start_y:.2f}) | '
             f'rows step={self.patrol_step_y:.2f} m | '
-            f'batch={self.batch_min_count} balls / '
-            f'{self.batch_max_wait_distance:.1f} m / '
-            f'radius {self.max_pickup_radius:.1f} m | '
+            'pickup=immediate | '
             f'lane limit={self.max_ball_lane_distance:.2f} m'
         )
 
@@ -294,10 +302,8 @@ class GridNavigationNode(Node):
             raise ValueError('Kích thước zigzag phải lớn hơn 0.')
         if self.patrol_end_y < self.patrol_start_y:
             raise ValueError('patrol_end_y phải >= patrol_start_y.')
-        if self.batch_min_count <= 0 or self.batch_max_count <= 0:
-            raise ValueError('Số bóng trong batch phải lớn hơn 0.')
-        if self.max_pickup_radius <= 0.0:
-            raise ValueError('max_pickup_radius phải lớn hơn 0.')
+        if self.batch_max_count <= 0:
+            raise ValueError('Số bóng tối đa phải lớn hơn 0.')
         if self.max_ball_lane_distance <= 0.0:
             raise ValueError('max_ball_lane_distance phải lớn hơn 0.')
         if self.exact_tsp_limit < 1:
@@ -487,9 +493,13 @@ class GridNavigationNode(Node):
                 self.next_track_id += 1
             else:
                 track = self.tracks[best_id]
-                alpha = self.tracking_smoothing
-                track.x = alpha * track.x + (1.0 - alpha) * x
-                track.y = alpha * track.y + (1.0 - alpha) * y
+                # Once navigation commits to a ball, keep its world goal
+                # fixed. Bbox / monocular-depth jitter must not move the goal
+                # or turn the same physical ball into a second target.
+                if best_id != self.target_id:
+                    alpha = self.tracking_smoothing
+                    track.x = alpha * track.x + (1.0 - alpha) * x
+                    track.y = alpha * track.y + (1.0 - alpha) * y
                 track.confidence = max(track.confidence, confidence)
                 track.last_seen = now
                 track.observations += 1
@@ -521,33 +531,37 @@ class GridNavigationNode(Node):
         ]
 
     def near_tracks(self) -> List[BallTrack]:
-        return [
-            track
-            for track in self.known_tracks()
-            if math.hypot(track.x - self.robot_x, track.y - self.robot_y)
-            <= self.max_pickup_radius
-        ]
+        # Giữ API cũ cho map/status; chế độ mới nhặt mọi bóng đã nhìn thấy.
+        return self.known_tracks()
 
     def should_start_batch(self, at_horizontal_lane_end: bool) -> bool:
-        near_count = len(self.near_tracks())
-        if at_horizontal_lane_end and self.known_tracks():
-            return True
-        if near_count >= self.batch_min_count:
-            return True
-        return (
-            near_count > 0
-            and self.distance_since_pickup >= self.batch_max_wait_distance
-        )
+        del at_horizontal_lane_end
+        return bool(self.known_tracks())
 
     def select_batch_targets(self, force_all_known: bool) -> List[BallTrack]:
-        candidates = self.known_tracks() if force_all_known else self.near_tracks()
+        del force_all_known
+        candidates = self.known_tracks()
         candidates.sort(
             key=lambda track: math.hypot(
                 track.x - self.robot_x,
                 track.y - self.robot_y,
             )
         )
-        return candidates[: self.batch_max_count]
+        # A single physical ball can produce two tracks when monocular depth
+        # shifts as the viewing angle changes.  Collapse spatially overlapping
+        # tracks before TSP so one ball is never visited twice.
+        selected: List[BallTrack] = []
+        for candidate in candidates:
+            if any(
+                math.hypot(candidate.x - track.x, candidate.y - track.y)
+                < self.target_deduplication_distance
+                for track in selected
+            ):
+                continue
+            selected.append(candidate)
+            if len(selected) >= self.batch_max_count:
+                break
+        return selected
 
     def start_batch(self, at_horizontal_lane_end: bool) -> bool:
         segment = self.current_segment()
@@ -599,6 +613,7 @@ class GridNavigationNode(Node):
         self.batch_track_ids = [targets[index].track_id for index in order]
         self.batch_index = 0
         self.target_id = self.batch_track_ids[0]
+        self.pickup_approach_direction = None
         self.mode = self.MODE_TO_BATCH
         self.detour_count += 1
         self.clear_active_path()
@@ -618,21 +633,66 @@ class GridNavigationNode(Node):
 
         target = self.tracks.get(self.target_id)
         if target is not None and not target.reached:
+            pickup = PoseStamped()
+            pickup.header.stamp = self.get_clock().now().to_msg()
+            pickup.header.frame_id = 'tennis_world'
+            # Gửi vị trí thật của xe, không gửi tọa độ bóng ước lượng.
+            # Collector chỉ xóa nếu một model Gazebo thực sự ở trong tầm chạm.
+            pickup.pose.position.x = self.robot_x
+            pickup.pose.position.y = self.robot_y
+            pickup.pose.orientation.w = 1.0
+            self.pickup_pending_id = self.target_id
+            self.pickup_pub.publish(pickup)
+        else:
+            self.advance_batch_or_return()
+            return
+
+        self.clear_active_path()
+        self.mode = self.MODE_PICKUP_WAIT
+        # Không chờ collector vô hạn nếu bản tin phản hồi bị mất.
+        self.pickup_wait_until = time.monotonic() + self.pickup_result_timeout
+        self.publish_stop(immediate=True)
+        self.publish_status(
+            'Đang chờ collector xác nhận model bóng thật.',
+            force=True,
+        )
+
+    def pickup_result_callback(self, message: String) -> None:
+        if self.pickup_pending_id is None:
+            return
+        self.finish_pickup_attempt(message.data.startswith('success|'))
+
+    def finish_pickup_attempt(self, success: bool) -> None:
+        """Complete one pickup attempt and always let navigation continue."""
+        if self.pickup_pending_id is None:
+            return
+        target = self.tracks.get(self.pickup_pending_id)
+        if target is not None:
             target.reached = True
+            # Suppress this measurement whether it was a real pickup or a
+            # rejected phantom track; a real ball farther than the collector
+            # radius remains outside this suppression neighbourhood.
             self.collected_points.append((target.x, target.y))
-            self.picked_count += 1
+            if success:
+                # Also remember the pose where the collector physically
+                # confirmed contact. This covers depth-induced target error
+                # without using one oversized suppression radius that could
+                # hide a different nearby ball.
+                self.collected_points.append((self.robot_x, self.robot_y))
+                self.picked_count += 1
 
         self.clear_target()
         self.clear_active_path()
         self.batch_index += 1
         self.target_id = None
+        self.pickup_pending_id = None
+        self.pickup_approach_direction = None
         self.mode = self.MODE_PICKUP_WAIT
         self.pickup_wait_until = time.monotonic() + self.pickup_dwell_time
         self.publish_ball_world()
-        self.publish_stop(immediate=True)
+        outcome = 'Đã xác nhận lấy bóng' if success else 'Loại track giả'
         self.publish_status(
-            f'Đã lấy bóng {self.picked_count}; chờ {self.pickup_dwell_time:.2f}s.',
-            force=True,
+            f'{outcome}; tổng bóng thật={self.picked_count}.', force=True
         )
 
     def advance_batch_or_return(self) -> None:
@@ -641,6 +701,7 @@ class GridNavigationNode(Node):
             track = self.tracks.get(track_id)
             if track is not None and not track.reached:
                 self.target_id = track_id
+                self.pickup_approach_direction = None
                 self.mode = self.MODE_TO_BATCH
                 self.publish_target_by_id()
                 return
@@ -709,7 +770,13 @@ class GridNavigationNode(Node):
         elif self.mode == self.MODE_PICKUP_WAIT:
             self.publish_stop(immediate=True)
             if now >= self.pickup_wait_until:
-                self.advance_batch_or_return()
+                if self.pickup_pending_id is not None:
+                    self.get_logger().warning(
+                        'Collector không phản hồi đúng hạn; bỏ track và tiếp tục.'
+                    )
+                    self.finish_pickup_attempt(False)
+                else:
+                    self.advance_batch_or_return()
         elif self.mode == self.MODE_RETURN:
             self.control_return(now)
         else:
@@ -718,6 +785,14 @@ class GridNavigationNode(Node):
     def control_patrol(self, now: float) -> None:
         if self.patrol_index >= len(self.patrol_waypoints):
             if self.patrol_loop:
+                # Một tọa độ monocular cũ có thể lệch sang quả bóng bên cạnh.
+                # Không mang các track đã reached / vùng suppression sang lượt
+                # quét mới, nếu không bóng thật bị che ở lượt trước sẽ không
+                # bao giờ được tạo track lại. picked_count vẫn được giữ nguyên
+                # và collector vẫn là nơi duy nhất xác nhận một lần nhặt.
+                self.tracks.clear()
+                self.collected_points.clear()
+                self.next_track_id = 1
                 self.patrol_index = 1 if len(self.patrol_waypoints) > 1 else 0
             else:
                 self.mode = self.MODE_COMPLETE
@@ -764,10 +839,31 @@ class GridNavigationNode(Node):
         if target is None or target.reached:
             self.batch_index += 1
             self.target_id = None
+            self.pickup_approach_direction = None
             self.advance_batch_or_return()
             return
 
-        goal = (target.x, target.y)
+        # Freeze the approach direction for this target. Recomputing it after
+        # crossing the estimated ball position flips the goal by 180 degrees
+        # and makes the robot rotate forever around the ball.
+        if self.pickup_approach_direction is None:
+            target_distance = math.hypot(
+                target.x - self.robot_x, target.y - self.robot_y
+            )
+            if target_distance > 1.0e-6:
+                self.pickup_approach_direction = (
+                    (target.x - self.robot_x) / target_distance,
+                    (target.y - self.robot_y) / target_distance,
+                )
+            else:
+                self.pickup_approach_direction = (
+                    math.cos(self.robot_yaw), math.sin(self.robot_yaw)
+                )
+        approach_x, approach_y = self.pickup_approach_direction
+        goal = (
+            target.x + approach_x * self.pickup_overshoot,
+            target.y + approach_y * self.pickup_overshoot,
+        )
         distance = math.hypot(goal[0] - self.robot_x, goal[1] - self.robot_y)
         if distance <= self.goal_tolerance:
             self.finish_current_ball()
@@ -796,6 +892,7 @@ class GridNavigationNode(Node):
             self.batch_track_ids = []
             self.batch_index = 0
             self.target_id = None
+            self.pickup_approach_direction = None
             self.batch_anchor = None
             self.resume_point = None
             self.clear_active_path()
@@ -836,11 +933,19 @@ class GridNavigationNode(Node):
 
         while self.path_index < len(self.path_points):
             waypoint = self.path_points[self.path_index]
-            if math.hypot(waypoint[0] - self.robot_x, waypoint[1] - self.robot_y) > self.waypoint_tolerance:
+            distance = math.hypot(
+                waypoint[0] - self.robot_x,
+                waypoint[1] - self.robot_y,
+            )
+            if distance > self.waypoint_tolerance:
                 break
             self.path_index += 1
 
-        waypoint = goal if self.path_index >= len(self.path_points) else self.path_points[self.path_index]
+        waypoint = (
+            goal
+            if self.path_index >= len(self.path_points)
+            else self.path_points[self.path_index]
+        )
         self.drive_to_waypoint(waypoint)
 
     def drive_to_waypoint(self, waypoint: WorldPoint) -> None:
@@ -859,7 +964,14 @@ class GridNavigationNode(Node):
             )
 
         if abs(heading_error) < self.rotate_only_angle:
-            heading_scale = max(0.0, math.cos(heading_error))
+            # Slow down aggressively while steering.  cos(error) remains
+            # close to one for moderate errors and made the robot cut turns
+            # at high speed.  This linear scale reaches zero at the
+            # rotate-only threshold, so left and right turns stay symmetric.
+            heading_scale = max(
+                0.0,
+                1.0 - abs(heading_error) / self.rotate_only_angle,
+            )
             desired.linear.x = min(
                 self.max_linear_speed,
                 self.linear_gain * distance,
@@ -1035,8 +1147,9 @@ class GridNavigationNode(Node):
         self.metrics_pub.publish(msg)
 
     def destroy_node(self) -> bool:
-        for _ in range(3):
-            self.publish_stop(immediate=True)
+        if rclpy.ok():
+            for _ in range(3):
+                self.publish_stop(immediate=True)
         return super().destroy_node()
 
 

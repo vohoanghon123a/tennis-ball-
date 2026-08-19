@@ -14,9 +14,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='honvo',
-    maintainer_email='vohoanghon205@gmai.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer_email='vohoanghon205@gmail.com',
+    description='Camera preprocessing node for the tennis-ball pipeline.',
+    license='Apache-2.0',
     extras_require={
         'test': [
             'pytest',
@@ -24,7 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-        'run_cam= tennis_cam_preprocessing.cam_node:main',
+            'run_cam = tennis_cam_preprocessing.cam_node:main',
         ],
     },
 )

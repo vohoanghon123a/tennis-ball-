@@ -17,9 +17,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='honvo',
-    maintainer_email='vohoanghon205@gmai.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer_email='vohoanghon205@gmail.com',
+    description='OpenCV display for the tennis-ball perception pipeline.',
+    license='Apache-2.0',
     extras_require={
         'test': [
             'pytest',
@@ -27,9 +27,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-        'run_ui=tennis_display_ui.ui_node:main',
-        'run_web= tennis_display_ui.web_node:main',
-        
+            'run_ui = tennis_display_ui.ui_node:main',
         ],
     },
 )

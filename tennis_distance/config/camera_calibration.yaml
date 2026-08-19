@@ -1,0 +1,15 @@
+/distance_node:
+  ros__parameters:
+    ball_diameter_mm: 67.0
+    known_distance_mm: 1000.0
+    known_pixel_diameter: 11.8125
+    principal_point_x_px: 159.571429
+    principal_point_y_px: 160.0
+    focal_y_px: 176.305970
+    camera_height_mm: 180.0
+    ball_center_height_mm: 40.0
+    camera_pitch_rad: 0.0
+    use_ground_plane: true
+    ground_weight: 0.8
+    size_weight: 0.2
+    max_sensor_disagreement_mm: 350.0

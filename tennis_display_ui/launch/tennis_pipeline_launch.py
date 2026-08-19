@@ -28,15 +28,20 @@ def generate_launch_description():
         'patrol_loop': False,
 
         'camera_forward_offset': 0.281,
-        'odom_relative_to_start': True,
+        # Gazebo publishes absolute world coordinates for this robot.
+        # Adding robot_start_* again would place it outside the planner map.
+        'odom_relative_to_start': False,
         'robot_start_x': -8.55,
         'robot_start_y': -15.50,
         'robot_start_yaw': 0.0,
 
         'ball_trigger_distance': 2.0,
-        'goal_tolerance': 0.40,
-        'max_linear_speed': 1.0,
+        'goal_tolerance': 0.12,
+        'max_linear_speed': 0.35,
         'max_angular_speed': 0.90,
+        # Monocular bbox size changes can move one estimated ball by more
+        # than the old 0.70 m gate. Keep it associated with the same track.
+        'tracking_match_distance': 1.25,
     }
 
     return LaunchDescription([
@@ -63,7 +68,7 @@ def generate_launch_description():
                 'input_topic': '/tennis/gazebo_image',
                 'output_topic': '/tennis/raw_image',
                 'output_size': 320,
-                'keep_aspect_ratio': False,
+                'keep_aspect_ratio': True,
             }],
         ),
         Node(
@@ -89,6 +94,16 @@ def generate_launch_description():
             executable='run_distance',
             name='distance_node',
             output='screen',
+        ),
+        Node(
+            package='tennis_navigation',
+            executable='run_ball_collector',
+            name='ball_collector_node',
+            output='screen',
+            parameters=[{
+                'pickup_radius': 1.50,
+                'enable_proximity_pickup': False,
+            }],
         ),
         Node(
             package='tennis_navigation',

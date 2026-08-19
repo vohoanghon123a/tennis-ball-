@@ -30,10 +30,12 @@ setup(
     maintainer_email='vohoanghon205@gmail.com',
     description='Batch TSP zigzag navigation for tennis-ball collection.',
     license='Apache-2.0',
+    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'run_grid_navigation = tennis_navigation.grid_navigation_node:main',
             'run_navigation_map = tennis_navigation.navigation_map_node:main',
+            'run_ball_collector = tennis_navigation.ball_collector_node:main',
         ],
     },
 )

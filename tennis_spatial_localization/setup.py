@@ -14,9 +14,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='honvo',
-    maintainer_email='vohoanghon205@gmai.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer_email='vohoanghon205@gmail.com',
+    description='Spatial localization of detected tennis balls.',
+    license='Apache-2.0',
     extras_require={
         'test': [
             'pytest',
@@ -24,7 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-        'run_local=tennis_spatial_localization.local_node:main',
+            'run_local = tennis_spatial_localization.local_node:main',
         ],
     },
 )
